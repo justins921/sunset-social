@@ -4,16 +4,20 @@ import "./globals.css";
 import { SiteNav } from "@/components/SiteNav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LEAGUE } from "@/data/league";
+import { getSeasonMeta } from "@/lib/queries";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
-export const metadata: Metadata = {
-  title: {
-    default: `${LEAGUE.name} · ${LEAGUE.season}`,
-    template: `%s · ${LEAGUE.name}`,
-  },
-  description: `Standings, schedule, teams, rules and bylaws for the ${LEAGUE.name} at ${LEAGUE.course}.`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { season } = await getSeasonMeta();
+  return {
+    title: {
+      default: `${LEAGUE.name} · ${season}`,
+      template: `%s · ${LEAGUE.name}`,
+    },
+    description: `Standings, schedule, teams, rules and bylaws for the ${LEAGUE.name} at ${LEAGUE.course}.`,
+  };
+}
 
 // Runs before paint to apply the saved theme, so there is no flash of the wrong
 // palette on load. Falls back to the OS preference when nothing is stored.

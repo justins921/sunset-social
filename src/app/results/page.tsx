@@ -128,7 +128,7 @@ export default async function ResultsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow={meta.complete ? `${LEAGUE.season} season · complete ${meta.asOf}` : `${LEAGUE.season} season · through ${meta.asOf}`}
+        eyebrow={meta.complete ? `${meta.season} season · complete ${meta.asOf}` : `${meta.season} season · through ${meta.asOf}`}
         title="Weekly results"
         subtitle="Scores, points, low rounds and 50/50 winners, week by week. Most recent night first."
       />

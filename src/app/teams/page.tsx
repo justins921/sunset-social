@@ -30,7 +30,7 @@ export default async function TeamsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow={meta.complete ? `Final ${LEAGUE.season} rosters · ${meta.asOf}` : `Rosters as of ${meta.asOf}`}
+        eyebrow={meta.complete ? `Final ${meta.season} rosters · ${meta.asOf}` : `Rosters as of ${meta.asOf}`}
         title="Teams"
         subtitle={`${teams.length} teams of four. Each golfer plays a head-to-head match every week.`}
       />

@@ -148,3 +148,26 @@ computed from entered strokes and shown on the standings and teams pages.
 - Rosters and season-to-date points reflect the results sheet **as of Aug 6, 2026**.
 - Phone numbers come from the team sheet **as of Apr 24, 2026**.
 - Where the two disagreed (a few roster changes), the more recent results sheet wins.
+
+## Fast card entry + head count (2027)
+
+Admin → a week opens **card entry**: 20 match cards (A v A … D v D), hole
+scores on a phone keypad, Rule 10 handicaps going into the night, full
+handicap difference dotted on the hardest holes of the nine played, and every
+Rule 8/9/5d/3 point figured in `src/lib/scoring.ts` (tested: `npm test`).
+Each card saves on its own to `match_entries` plus the existing
+`results`/`team_results` standings tables. The old team-table form remains as
+a fallback, with a warning that its absent-man 3.5 is wrong under Rule 9b
+when the opponent beat 6. Westhaven par/stroke index in `scoring.ts` came from
+three agreeing web scorecards (Dec 10, 2026) — confirm against a physical
+card before week 1.
+
+Admin → **Handicaps** holds last season's last four rounds (captured
+automatically when a new season starts) and starting handicaps for new men.
+Check it after the draft: history follows the team/slot spot.
+
+Admin → **Head count** is the winter checklist (season-scoped, admin-only):
+in / conditional / sub only / out / unsure / no reply / bounced / not emailed,
+a chase list with call links, new names, and an idempotent replies.json
+import (paste in the admin, or `scripts/import-headcount.mjs`). Never commit
+a replies file — this repo is public and it holds members' emails.

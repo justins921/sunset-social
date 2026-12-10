@@ -18,7 +18,7 @@ export default async function StandingsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow={meta.complete ? `Final ${LEAGUE.season} standings · ${meta.asOf}` : `As of ${meta.asOf}`}
+        eyebrow={meta.complete ? `Final ${meta.season} standings · ${meta.asOf}` : `As of ${meta.asOf}`}
         title="Standings"
         subtitle="Team totals and individual points for the season. All team scores count toward the standings total."
       />
@@ -125,7 +125,7 @@ export default async function StandingsPage() {
           handicap under Rule 10 — the average of their most recent four 9-hole
           rounds minus par 35.{" "}
           {meta.complete
-            ? `Final ${LEAGUE.season} standings, season complete ${meta.asOf}.`
+            ? `Final ${meta.season} standings, season complete ${meta.asOf}.`
             : `Standings current as of ${meta.asOf}.`}
         </p>
       </div>

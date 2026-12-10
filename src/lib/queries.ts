@@ -162,11 +162,16 @@ async function handicapMap(sql: Sql): Promise<Map<number, number>> {
   // Only real rounds count. A missed week is stored as strokes = 0, which is not
   // a 9-hole score; including it would drag a golfer's average (and handicap)
   // down to a bogus 0, so exclude non-positive strokes.
+  // status='played' only: a sub's round is stored under the roster spot he
+  // filled, and it must not move the roster man's handicap. Rainout and
+  // incomplete nights carry no 9-hole strokes at all (see scoring.ts).
+  // NOTE: this is the CURRENT handicap for display. Figuring a match uses
+  // handicapsGoingInto() in fastEntry.ts — earlier weeks only, snapshotted.
   const rows = await sql<{ player_id: number; strokes: number }[]>`
     select r.player_id, r.strokes
     from results r
     join weeks w on w.id = r.week_id
-    where r.strokes is not null and r.strokes > 0
+    where r.strokes is not null and r.strokes > 0 and r.status = 'played'
     order by w.sort desc`;
   const recent = new Map<number, number[]>();
   for (const r of rows) {
@@ -174,10 +179,21 @@ async function handicapMap(sql: Sql): Promise<Map<number, number>> {
     if (list.length < 4) list.push(Math.min(r.strokes, 70));
     recent.set(r.player_id, list);
   }
+  // Early season: Rule 10 says last year's average is used, dropping off a
+  // week at a time — so fill any short history from last season's scores.
+  const priors = await sql<{ id: number; prior_scores: number[] | null; starting_handicap: number | null }[]>`
+    select id, prior_scores, starting_handicap from players`;
   const out = new Map<number, number>();
-  for (const [pid, arr] of recent) {
-    const avg = arr.reduce((s, x) => s + x, 0) / arr.length;
-    out.set(pid, Math.max(0, Math.round(avg - 35)));
+  for (const p of priors) {
+    const arr = [...(recent.get(p.id) ?? [])];
+    for (const s of p.prior_scores ?? []) {
+      if (arr.length >= 4) break;
+      if (s > 0) arr.push(Math.min(s, 70));
+    }
+    if (arr.length) {
+      const avg = arr.reduce((s, x) => s + x, 0) / arr.length;
+      out.set(p.id, Math.max(0, Math.round(avg - 35)));
+    } else if (p.starting_handicap != null) out.set(p.id, p.starting_handicap);
   }
   return out;
 }
@@ -190,6 +206,10 @@ async function handicapMap(sql: Sql): Promise<Map<number, number>> {
 // ---------------------------------------------------------------------------
 
 export type SeasonMeta = {
+  /** Current season year, derived from the weeks/banquet actually in the DB. */
+  season: number;
+  /** Any night scored yet this season? */
+  started: boolean;
   asOfISO: string | null;
   /** Formatted last-scored date, e.g. "August 20, 2026". */
   asOf: string;
@@ -222,38 +242,62 @@ export async function getSeasonMeta(): Promise<SeasonMeta> {
         fiftyFifty: RECAPS[RECAPS.length - 1].fiftyFifty ?? null,
       }
     : null;
+  // No database: the static seed IS the 2026 season, so behave exactly as before.
+  const staticMeta: SeasonMeta = {
+    season: LEAGUE.season, started: true, asOfISO: null,
+    asOf: LEAGUE.standingsAsOf, complete: false, lastRecap: fallbackRecap,
+  };
   const sql = getSql();
-  if (!sql) {
-    return { asOfISO: null, asOf: LEAGUE.standingsAsOf, complete: false, lastRecap: fallbackRecap };
-  }
+  if (!sql) return staticMeta;
   try {
     await ensureSchema();
-    const weeks = await sql<
-      { label: string; play_date: string | null; low_scores: string | null; fifty_fifty: string | null }[]
-    >`
-      select w.label, w.play_date::text as play_date, rc.low_scores, rc.fifty_fifty
-      from weeks w
-      left join recaps rc on rc.week_id = w.id
-      where exists (select 1 from results r where r.week_id = w.id)
-      order by w.sort desc`;
-    const last = weeks[0] ?? null;
+    const [allWeeks, banquetRows] = await Promise.all([
+      sql<{
+        label: string; play_date: string | null; note: string | null;
+        matchups: string[] | null; sort: number; scored: boolean;
+        low_scores: string | null; fifty_fifty: string | null;
+      }[]>`
+        select w.label, w.play_date::text as play_date, w.note, w.matchups, w.sort,
+               exists (select 1 from results r where r.week_id = w.id) as scored,
+               rc.low_scores, rc.fifty_fifty
+        from weeks w left join recaps rc on rc.week_id = w.id
+        order by w.sort asc, w.id asc`,
+      sql<{ season: number }[]>`select season from banquet order by season desc limit 1`,
+    ]);
+    if (allWeeks.length === 0) return staticMeta;
+    const yearOf = (iso: string | null) => (iso ? Number(iso.slice(0, 4)) || null : null);
+    // Season year from the data, never a hardcoded constant: the latest dated
+    // week, or the banquet year if starting a new season bumped it before the
+    // schedule was re-dated (startNewSeason keeps the week rows).
+    const years = allWeeks.map((w) => yearOf(w.play_date)).filter((y): y is number => !!y);
+    const season = Math.max(LEAGUE.season, ...years, banquetRows[0]?.season ?? 0);
+    const scored = allWeeks.filter((w) => w.scored);
+    const last = scored[scored.length - 1] ?? null;
     const asOfISO = last?.play_date ?? null;
-    const recapRow =
-      weeks.find((w) => (w.low_scores && w.low_scores.trim()) || (w.fifty_fifty && w.fifty_fifty.trim())) ?? null;
-    const complete = asOfISO
-      ? !SCHEDULE.some((w) => (w.matchups?.length ?? 0) > 0 && w.date > asOfISO)
-      : false;
+    const recapRow = [...scored].reverse().find(
+      (w) => (w.low_scores && w.low_scores.trim()) || (w.fifty_fifty && w.fifty_fifty.trim()),
+    ) ?? null;
+    // A night that counts: scheduled matchups, or a position round (pairings
+    // come from the standings, so it may carry none). Fun nights, the practice
+    // round and the banquet never block "season complete".
+    const isPlayingWeek = (w: (typeof allWeeks)[number]) =>
+      (w.matchups?.length ?? 0) > 0 || /position round/i.test(w.note ?? "");
+    const complete = !!last && !allWeeks.some(
+      (w) => isPlayingWeek(w) && !w.scored && w.sort > last.sort,
+    );
     return {
+      season,
+      started: scored.length > 0,
       asOfISO,
-      asOf: formatISODate(asOfISO) ?? LEAGUE.standingsAsOf,
+      asOf: formatISODate(asOfISO) ?? (scored.length ? LEAGUE.standingsAsOf : `${season} season`),
       complete,
       lastRecap: recapRow
         ? { label: recapRow.label, lowScores: recapRow.low_scores, fiftyFifty: recapRow.fifty_fifty }
-        : fallbackRecap,
+        : scored.length ? fallbackRecap : null,
     };
   } catch (e) {
     console.error("getSeasonMeta failed:", e);
-    return { asOfISO: null, asOf: LEAGUE.standingsAsOf, complete: false, lastRecap: fallbackRecap };
+    return staticMeta;
   }
 }
 
@@ -978,6 +1022,7 @@ export async function archiveCurrentSeason(label: string): Promise<number> {
     results,
     teamResults,
     recaps,
+    matchEntries,
     meetings,
     attendance,
     finIncome,
@@ -993,6 +1038,7 @@ export async function archiveCurrentSeason(label: string): Promise<number> {
     sql`select * from results`,
     sql`select * from team_results`,
     sql`select * from recaps`,
+    sql`select * from match_entries`,
     sql`select id, meeting_date::text as meeting_date, title, notes from meetings order by meeting_date`,
     sql`select * from meeting_attendance`,
     sql`select id, occurred_on::text as occurred_on, description, amount, category from fin_income order by id`,
@@ -1010,6 +1056,7 @@ export async function archiveCurrentSeason(label: string): Promise<number> {
     results,
     teamResults,
     recaps,
+    matchEntries,
     meetings,
     attendance,
     finIncome,
@@ -1036,7 +1083,25 @@ export async function startNewSeason(label: string): Promise<void> {
   await archiveCurrentSeason(label);
   const [banquet] = await sql<{ season: number; data: BanquetData }[]>`
     select season, data from banquet order by season desc limit 1`;
+  // Rule 10 needs last season's scores in week 1, and results is about to be
+  // cleared — capture each man's most recent four played rounds first.
+  // Roster spots are keyed by team+slot, so if the draft moves a man, check
+  // /admin/handicaps before week 1: history follows the spot, not the name.
+  const history = await sql<{ player_id: number; strokes: number }[]>`
+    select r.player_id, r.strokes from results r join weeks w on w.id = r.week_id
+    where r.strokes is not null and r.strokes > 0 and r.status = 'played'
+    order by w.sort desc`;
+  const priorByPlayer = new Map<number, number[]>();
+  for (const r of history) {
+    const list = priorByPlayer.get(r.player_id) ?? [];
+    if (list.length < 4) list.push(r.strokes);
+    priorByPlayer.set(r.player_id, list);
+  }
   await sql.begin(async (tx) => {
+    for (const [pid, scores] of priorByPlayer)
+      await tx`update players set prior_scores = ${scores} where id = ${pid}`;
+    await tx`delete from match_entries`;
+    await tx`update weeks set nine = null`;
     await tx`delete from results`;
     await tx`delete from team_results`;
     await tx`delete from recaps`;

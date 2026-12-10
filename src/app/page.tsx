@@ -1,33 +1,37 @@
 import Link from "next/link";
-import { LEAGUE, SCHEDULE } from "@/data/league";
+import { LEAGUE } from "@/data/league";
 import {
   getTeamStandings,
   getIndividualStandings,
   getRoster,
   getSeasonMeta,
   getBanquet,
+  getSchedule,
 } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
-function nextWeek() {
+function nextWeek(schedule: Awaited<ReturnType<typeof getSchedule>>) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const upcoming = SCHEDULE.find((w) => new Date(w.date + "T00:00:00") >= today);
-  return upcoming ?? SCHEDULE[SCHEDULE.length - 1];
+  return (
+    schedule.find((w) => w.date && new Date(w.date + "T00:00:00") >= today) ??
+    schedule[schedule.length - 1]
+  );
 }
 
 export default async function HomePage() {
-  const [teams, topAll, roster, meta, banquet] = await Promise.all([
+  const [teams, topAll, roster, meta, banquet, schedule] = await Promise.all([
     getTeamStandings(),
     getIndividualStandings(),
     getRoster(),
     getSeasonMeta(),
     getBanquet(),
+    getSchedule(),
   ]);
   const leader = teams[0];
   const topPlayers = topAll.slice(0, 5);
-  const week = nextWeek();
+  const week = nextWeek(schedule);
   const latestRecap = meta.lastRecap;
   const springMeeting = banquet.data.springMeeting;
   const playerCount = roster.teams.reduce((n, t) => n + t.players.length, 0);
@@ -47,7 +51,7 @@ export default async function HomePage() {
             {LEAGUE.name}
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-sunset-50/90">
-            {LEAGUE.season} season · {teams.length} teams · {playerCount} golfers ·
+            {meta.season} season · {teams.length} teams · {playerCount} golfers ·
             9-hole match play every {LEAGUE.playDay}, {LEAGUE.teeTimes}.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -101,7 +105,7 @@ export default async function HomePage() {
             </p>
             <p className="mt-1 text-xl font-semibold text-ink">{meta.asOf}</p>
             <p className="text-ink2">
-              {meta.complete ? `Final ${LEAGUE.season} results` : "Updated weekly"}
+              {meta.complete ? `Final ${meta.season} results` : "Updated weekly"}
             </p>
           </div>
         </div>

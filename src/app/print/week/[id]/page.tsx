@@ -39,7 +39,7 @@ export default async function WeekReportPage({
       <div className="print-sheet rounded-xl bg-white p-6 text-slate-900 shadow sm:p-8">
         <header className="border-b border-slate-300 pb-4">
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">
-            {LEAGUE.name} · {LEAGUE.season}
+            {LEAGUE.name} · {r.playDate ? r.playDate.slice(0, 4) : LEAGUE.season}
           </p>
           <h1 className="mt-1 text-2xl font-bold">{r.label} — Results</h1>
           {r.note && <p className="mt-1 text-sm font-medium text-slate-700">{r.note}</p>}

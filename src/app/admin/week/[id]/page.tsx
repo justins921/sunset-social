@@ -42,6 +42,12 @@ export default async function WeekEntryPage({
         </p>
       )}
 
+      <p className="mt-4 rounded-lg border border-sunset-500/40 bg-sunset-500/10 px-4 py-2.5 text-sm">
+        Fallback form. <Link className="font-bold text-accent underline" href={`/admin/week/${week.id}/fast`}>Card entry</Link>{" "}
+        figures handicaps and points for you. This old table always adds 3.5 team
+        points for an absent man, which is wrong when his opponent beat 6 (Rule 9b) —
+        override the team box by hand if you use it.
+      </p>
       <WeekEntryForm week={week} />
     </div>
   );

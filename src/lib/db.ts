@@ -221,6 +221,63 @@ async function doEnsure(): Promise<void> {
       updated_at timestamptz not null default now()
     )`;
 
+  // --- Fast paper-card entry (2027). All additive; safe on the live DB. ---
+  // Which nine a week was played on ('front' | 'back'); null = not chosen yet.
+  await sql`alter table weeks add column if not exists nine text`;
+  // A sub's own handicap, remembered after the first night he plays.
+  await sql`alter table subs add column if not exists handicap int`;
+  // Who actually played a roster spot, when it was a sub.
+  await sql`alter table results add column if not exists sub_id int`;
+  await sql`alter table results add column if not exists sub_name text`;
+  // Rule 10 at the start of a season: last season's most recent scores
+  // (most recent first), captured by startNewSeason before it clears results,
+  // plus an editable starting handicap for a man with no history.
+  await sql`alter table players add column if not exists prior_scores int[]`;
+  await sql`alter table players add column if not exists starting_handicap int`;
+  // One row per match as entered off the paper card. Handicaps are snapshotted
+  // here so a later correction to an earlier week never silently re-figures a
+  // night that was already played and posted. Standings still read results /
+  // team_results, which every match save also writes.
+  await sql`
+    create table if not exists match_entries (
+      week_id int not null references weeks(id) on delete cascade,
+      match_key text not null,
+      slot text not null,
+      team_a int not null, team_b int not null,
+      player_a int not null, player_b int not null,
+      nine text not null,
+      kind text not null default 'normal',
+      manual boolean not null default false,
+      handicap_a int, handicap_b int,
+      sub_a_id int, sub_b_id int, sub_a_name text, sub_b_name text,
+      holes_a int[], holes_b int[],
+      strokes_a int, strokes_b int,
+      points_a numeric, points_b numeric,
+      team_points_a numeric, team_points_b numeric,
+      status_a text not null default 'played',
+      status_b text not null default 'played',
+      updated_at timestamptz not null default now(),
+      primary key (week_id, match_key)
+    )`;
+
+  // Winter head count, one row per person per season. Admin-only data: who is
+  // in or out, and how the secretary heard it, never renders on a public page.
+  // Reply statuses and evidence live ONLY here (and in the import file) — the
+  // GitHub repo is public, so no member emails or quotes in source.
+  await sql`
+    create table if not exists headcount (
+      season int not null,
+      person_key text not null,
+      name text not null,
+      kind text not null default 'roster',
+      player_id int, sub_id int, team_name text, slot text,
+      status text not null default 'no_reply',
+      reply_date date, source text, note text,
+      phone text, email text, suggested_by text,
+      updated_at timestamptz not null default now(),
+      primary key (season, person_key)
+    )`;
+
   // Once initialized, the database is the source of truth for rosters/schedule,
   // so admin edits survive every redeploy.
   const initialized =

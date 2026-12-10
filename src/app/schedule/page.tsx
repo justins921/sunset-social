@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/PageHeader";
 import { LEAGUE, FUN_NIGHTS } from "@/data/league";
-import { getSchedule, getRoster, type RosterPlayer } from "@/lib/queries";
+import { getSchedule, getRoster, getSeasonMeta, type RosterPlayer } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Schedule" };
 export const dynamic = "force-dynamic";
@@ -82,7 +82,7 @@ function MatchupCard({
 }
 
 export default async function SchedulePage() {
-  const [SCHEDULE, roster] = await Promise.all([getSchedule(), getRoster()]);
+  const [SCHEDULE, roster, meta] = await Promise.all([getSchedule(), getRoster(), getSeasonMeta()]);
   const nextIdx = SCHEDULE.findIndex((w) => !isPast(w.date));
 
   // team id → players (sorted A–D) and team id → name
@@ -101,7 +101,7 @@ export default async function SchedulePage() {
   return (
     <div>
       <PageHeader
-        eyebrow={`${LEAGUE.season} season`}
+        eyebrow={`${meta.season} season`}
         title="Weekly schedule"
         subtitle={`Matches are played ${LEAGUE.playDay}s at ${LEAGUE.course}. Tee times ${LEAGUE.teeTimes}. Each card shows the golfers playing head-to-head that night.`}
       />

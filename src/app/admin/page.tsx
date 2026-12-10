@@ -45,6 +45,8 @@ export default async function AdminDashboard() {
             { href: "/admin/banquet", title: "Banquet", sub: "Year-end script & awards" },
             { href: "/admin/minutes", title: "Minutes", sub: "Meetings & attendance" },
             { href: "/admin/seasons", title: "Season archive", sub: "Past seasons, saved in full" },
+            { href: "/admin/headcount", title: "Head count", sub: "Who is in, out, or still to chase" },
+            { href: "/admin/handicaps", title: "Handicaps", sub: "Rule 10 starting handicaps" },
           ].map((c) => (
             <Link
               key={c.href}
@@ -74,8 +76,9 @@ export default async function AdminDashboard() {
       ) : (
         <>
           <p className="mt-6 text-sm text-ink2">
-            Pick a week to enter each golfer&apos;s 9-hole score and points. Points
-            you enter here add to the season totals and appear on the public{" "}
+            Pick a week and enter the paper cards hole by hole — handicaps and
+            every point are figured for you, and each card saves on its own. Points
+            add to the season totals and appear on the public{" "}
             <Link href="/results" className="text-accent hover:underline">
               results
             </Link>{" "}
@@ -117,7 +120,7 @@ export default async function AdminDashboard() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
-                        href={`/admin/week/${w.id}`}
+                        href={`/admin/week/${w.id}/fast`}
                         className="rounded-lg bg-sunset-500/20 px-3 py-1.5 text-accent hover:bg-sunset-500/30"
                       >
                         Enter

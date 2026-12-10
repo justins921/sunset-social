@@ -27,9 +27,9 @@ export async function SiteFooter() {
           </div>
         </div>
         <p className="mt-6 text-xs text-ink3">
-          {LEAGUE.season} season · For league members.{" "}
+          {meta.season} season · For league members.{" "}
           {meta.complete
-            ? `Final ${LEAGUE.season} standings · season complete ${meta.asOf}.`
+            ? `Final ${meta.season} standings · season complete ${meta.asOf}.`
             : `Standings as of ${meta.asOf}.`}
         </p>
       </div>

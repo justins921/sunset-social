@@ -6,10 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --test tests/scoring.test.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "next": "14.2.15",
+    "next": "14.2.35",
     "postgres": "^3.4.9",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

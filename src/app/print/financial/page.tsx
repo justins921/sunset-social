@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { LEAGUE } from "@/data/league";
 import { hasDb } from "@/lib/db";
-import { getFinancials } from "@/lib/queries";
+import { getFinancials, getSeasonMeta } from "@/lib/queries";
 import { PrintButton } from "@/components/PrintButton";
 import { FitToPage } from "@/components/FitToPage";
 
@@ -15,7 +15,7 @@ const money = (n: number) =>
 
 export default async function FinancialReport() {
   if (!hasDb()) redirect("/");
-  const f = await getFinancials();
+  const [f, meta] = await Promise.all([getFinancials(), getSeasonMeta()]);
   if (!f) redirect("/");
 
   return (
@@ -32,7 +32,7 @@ export default async function FinancialReport() {
         <header className="border-b-2 border-slate-800 pb-3 text-center">
           <h1 className="text-xl font-bold">{LEAGUE.name}</h1>
           <p className="text-sm font-semibold tracking-wide text-slate-600">
-            Financial Report · {LEAGUE.season}
+            Financial Report · {meta.season}
           </p>
         </header>
 
